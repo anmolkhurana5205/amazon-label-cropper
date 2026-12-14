@@ -37,6 +37,13 @@ test('parseDescriptionDetails extracts title, ASIN, SKU, and strips HSN', () => 
   const res2 = parseDescriptionDetails('USB Cable Pack SKU: CAB-2M-BLK');
   assert.equal(res2.sku, 'CAB-2M-BLK');
   assert.equal(res2.title, 'USB Cable Pack');
+
+  const res3 = parseDescriptionDetails(
+    'Noxa Sports Cricket Tennis Ball | Rubber Core, High Bounce | B0H6XWHCGY ( Noxa-03-Ballp ) HSN:95066100'
+  );
+  assert.equal(res3.asin, 'B0H6XWHCGY');
+  assert.equal(res3.sku, 'Noxa-03-Ballp');
+  assert.equal(res3.title, 'Noxa Sports Cricket Tennis Ball | Rubber Core, High Bounce');
 });
 
 test('sanitizeWinAnsi safely handles Rupee and smart punctuation', () => {
@@ -178,4 +185,64 @@ test('buildCropped4x6Pdf handles Unicode titles and toggled-off fields without e
   );
   const outDoc = await PDFDocument.load(outBytes);
   assert.equal(outDoc.getPageCount(), 3);
+});
+
+test('handles image/vector-only label pages (0 text items) with multi-row Amazon invoice headers and merged price+qty', async () => {
+  const doc = await PDFDocument.create();
+  const regular = await doc.embedFont(StandardFonts.Helvetica);
+  const bold = await doc.embedFont(StandardFonts.HelveticaBold);
+
+  // Page 1: Label with 0 text items (graphics/barcode rectangles only, simulating rasterized Amazon label)
+  const labelPage = doc.addPage([595, 842]);
+  labelPage.drawRectangle({ x: 36, y: 12, width: 547, height: 808, borderColor: rgb(0, 0, 0), borderWidth: 1.5 });
+  labelPage.drawRectangle({ x: 70, y: 680, width: 180, height: 60, color: rgb(0, 0, 0) });
+
+  // Page 2: Real-style Amazon India Tax Invoice with 3-line header and merged "Rs.94.28 6" item
+  const invPage = doc.addPage([595, 842]);
+  invPage.drawText('Tax Invoice/Bill of Supply/Cash Memo', { x: 310, y: 814, size: 12, font: bold });
+  invPage.drawText('Order Number: 407-2624141-5597106', { x: 43, y: 503, size: 10, font: regular });
+
+  // 3-row split header matching Seller Central layout
+  invPage.drawText('Sl.', { x: 44, y: 420, size: 8, font: bold });
+  invPage.drawText('Unit', { x: 344, y: 420, size: 8, font: bold });
+  invPage.drawText('Net', { x: 393, y: 420, size: 8, font: bold });
+  invPage.drawText('Description', { x: 58, y: 414, size: 8, font: bold });
+  invPage.drawText('Qty', { x: 375, y: 414, size: 8, font: bold });
+  invPage.drawText('No', { x: 44, y: 409, size: 8, font: bold });
+  invPage.drawText('Price', { x: 344, y: 409, size: 8, font: bold });
+  invPage.drawText('Amount', { x: 393, y: 409, size: 8, font: bold });
+
+  // Item 1 with multi-pipe title & merged price+qty
+  invPage.drawText('1', { x: 48, y: 395, size: 9, font: regular });
+  invPage.drawText('12 Pcs Gold Medal | Sports Competition Award |', { x: 58, y: 395, size: 8.5, font: regular });
+  invPage.drawText('Rs.94.28 6', { x: 344, y: 380, size: 9, font: regular });
+  invPage.drawText('B0H1GXWCNS ( VC-KQEU-D4TW )', { x: 58, y: 375, size: 8.5, font: bold });
+  invPage.drawText('HSN:83062990', { x: 58, y: 365, size: 8, font: regular });
+
+  // Shipping row between items
+  invPage.drawText('Shipping Charges', { x: 58, y: 345, size: 8.5, font: regular });
+
+  // Item 2
+  invPage.drawText('2', { x: 48, y: 325, size: 9, font: regular });
+  invPage.drawText('Silver Medal Pack | B0HPPHR6BC ( Silver-20-m )', { x: 58, y: 325, size: 8.5, font: regular });
+  invPage.drawText('Rs.171.43', { x: 346, y: 325, size: 9, font: regular });
+  invPage.drawText('2', { x: 380, y: 325, size: 9, font: regular });
+
+  invPage.drawText('TOTAL:', { x: 44, y: 295, size: 9, font: bold });
+
+  const bytes = await doc.save();
+  const pages = await analyzeAmazonPdf(bytes, pdfjsLib, { standardFontDataUrl });
+  assert.equal(pages[0].type, 'label');
+  assert.equal(pages[1].type, 'invoice');
+
+  const paired = pairLabelsWithInvoices(pages);
+  assert.equal(paired.stats.labelCount, 1);
+  assert.equal(paired.stats.billingPagesRemoved, 1);
+  assert.equal(paired.orders[0].orderId, '407-2624141-5597106');
+  assert.equal(paired.orders[0].items.length, 2);
+  assert.equal(paired.orders[0].items[0].sku, 'VC-KQEU-D4TW');
+  assert.equal(paired.orders[0].items[0].qty, 6);
+  assert.equal(paired.orders[0].items[0].title, '12 Pcs Gold Medal | Sports Competition Award');
+  assert.equal(paired.orders[0].items[1].sku, 'Silver-20-m');
+  assert.equal(paired.orders[0].items[1].qty, 2);
 });
