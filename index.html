@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Amazon 4×6 Label Cropper — Add SKU, Qty & Title, Remove Billing Page</title>
+  <meta
+    name="description"
+    content="Free client-side Amazon India shipping label cropper. Automatically removes Tax Invoice / billing pages, crops to 4x6 thermal size, and stamps SKU, Quantity, and Listing Title."
+  />
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="container topbar-inner">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">4×6</div>
+        <div>
+          <h1>Amazon Label Cropper</h1>
+          <p class="brand-sub">4×6 Thermal Output · Adds SKU, Qty &amp; Title · Removes Billing Page</p>
+        </div>
+      </div>
+      <div class="privacy-pill" title="All PDF parsing and rendering runs locally in your browser.">
+        <span class="dot" aria-hidden="true"></span>
+        100% Browser-Based · Private
+      </div>
+    </div>
+  </header>
+
+  <main class="container main-content">
+    <!-- Upload Section -->
+    <section class="upload-card" id="uploadCard">
+      <div
+        class="dropzone"
+        id="dropzone"
+        tabindex="0"
+        role="button"
+        aria-label="Upload Amazon Seller Central label PDF"
+      >
+        <input
+          type="file"
+          id="pdfInput"
+          accept="application/pdf,.pdf"
+          multiple
+          hidden
+        />
+        <div class="dropzone-icon" aria-hidden="true">
+          <svg width="36" height="36" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"></path>
+            <polyline points="14 2 14 8 20 8"></polyline>
+            <path d="M12 18v-6"></path>
+            <path d="m9 15 3-3 3 3"></path>
+          </svg>
+        </div>
+        <div class="dropzone-copy">
+          <h2>Drop your Amazon Label PDF here</h2>
+          <p>
+            Supports Amazon India Easy Ship / Self Ship PDFs (label + Tax Invoice).
+            You can upload one or multiple PDFs at once.
+          </p>
+        </div>
+        <div class="dropzone-actions">
+          <button type="button" class="btn btn-primary" id="browseBtn">Choose PDF File(s)</button>
+          <button type="button" class="btn btn-secondary" id="sampleBtn">Try Sample Amazon PDF</button>
+        </div>
+      </div>
+      <div class="status-banner hidden" id="statusBanner" role="status"></div>
+    </section>
+
+    <!-- Workspace (Visible once PDF is loaded) -->
+    <section class="workspace hidden" id="workspace">
+      <!-- Stats & Download Bar -->
+      <div class="summary-bar">
+        <div class="stats-grid">
+          <div class="stat-item">
+            <span class="stat-label">4×6 Labels</span>
+            <strong class="stat-value" id="statLabels">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Billing Pages Removed</span>
+            <strong class="stat-value accent-green" id="statRemoved">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Total Units</span>
+            <strong class="stat-value" id="statUnits">0</strong>
+          </div>
+          <div class="stat-item">
+            <span class="stat-label">Input Pages</span>
+            <strong class="stat-value" id="statInputPages">0</strong>
+          </div>
+        </div>
+
+        <div class="summary-actions">
+          <button type="button" class="btn btn-ghost" id="resetBtn">Upload New PDF</button>
+          <button type="button" class="btn btn-secondary" id="printBtn">Print 4×6</button>
+          <button type="button" class="btn btn-primary" id="downloadBtn">
+            Download 4×6 PDF
+          </button>
+        </div>
+      </div>
+
+      <div class="workspace-grid">
+        <!-- Settings Panel -->
+        <aside class="panel settings-panel">
+          <h3 class="panel-title">Label Stamp &amp; Crop Settings</h3>
+
+          <div class="control-group">
+            <span class="group-label">Include on 4×6 Label</span>
+            <label class="toggle-row">
+              <input type="checkbox" id="optShowSku" checked />
+              <span>Product SKU</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="optShowQty" checked />
+              <span>Quantity (QTY)</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="optShowTitle" checked />
+              <span>Listing Title</span>
+            </label>
+            <label class="toggle-row">
+              <input type="checkbox" id="optHighlightMulti" checked />
+              <span>Bold black badge when Qty &gt; 1</span>
+            </label>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="optMaxTitleLines">Listing Title Max Lines</label>
+            <select id="optMaxTitleLines" class="select-input">
+              <option value="1">1 line (compact)</option>
+              <option value="2" selected>2 lines (balanced)</option>
+              <option value="3">3 lines (fuller title)</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="optSortMode">Label Sort Order</label>
+            <select id="optSortMode" class="select-input">
+              <option value="original" selected>Original PDF Order</option>
+              <option value="sku">Sort by SKU (A → Z)</option>
+              <option value="multi-first">Multi-Item / Qty &gt; 1 First</option>
+              <option value="qty-desc">Highest Quantity First</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <label class="field-label" for="optCropMode">Shipping Label Crop Area</label>
+            <select id="optCropMode" class="select-input">
+              <option value="auto" selected>Auto-detect Label Bounds</option>
+              <option value="top-half">Top Half of Page (A4)</option>
+              <option value="full">Full Label Page</option>
+            </select>
+          </div>
+
+          <div class="control-group">
+            <div class="range-header">
+              <label class="field-label" for="optTrimTop">Top Trim</label>
+              <span class="range-val" id="trimTopVal">0%</span>
+            </div>
+            <input type="range" id="optTrimTop" min="0" max="25" value="0" />
+
+            <div class="range-header">
+              <label class="field-label" for="optTrimBottom">Bottom Trim</label>
+              <span class="range-val" id="trimBottomVal">0%</span>
+            </div>
+            <input type="range" id="optTrimBottom" min="0" max="25" value="0" />
+          </div>
+        </aside>
+
+        <!-- Main Preview & Extracted Data -->
+        <div class="main-panels">
+          <!-- Live 4x6 Preview -->
+          <div class="panel preview-panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Live 4×6 Thermal Preview</h3>
+                <p class="panel-subtitle" id="previewMeta">4 × 6 in (288 × 432 pt) · Vector PDF output</p>
+              </div>
+              <div class="pager">
+                <button type="button" class="btn btn-sm" id="prevPageBtn">← Prev</button>
+                <span class="pager-text" id="pagerText">1 / 1</span>
+                <button type="button" class="btn btn-sm" id="nextPageBtn">Next →</button>
+              </div>
+            </div>
+
+            <div class="preview-stage">
+              <div class="thermal-frame">
+                <canvas id="previewCanvas"></canvas>
+              </div>
+            </div>
+          </div>
+
+          <!-- Extracted Orders Table (Editable) -->
+          <div class="panel orders-panel">
+            <div class="panel-header">
+              <div>
+                <h3 class="panel-title">Extracted Orders &amp; Items</h3>
+                <p class="panel-subtitle">
+                  Billing pages are automatically removed. Edit any SKU, Qty, or Title below to update the 4×6 output instantly.
+                </p>
+              </div>
+            </div>
+
+            <div class="table-wrap">
+              <table class="orders-table" id="ordersTable">
+                <thead>
+                  <tr>
+                    <th>#</th>
+                    <th>Order ID</th>
+                    <th>SKU</th>
+                    <th>Qty</th>
+                    <th>Listing Title</th>
+                    <th>Invoice Removed</th>
+                  </tr>
+                </thead>
+                <tbody id="ordersTbody"></tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="container footer-inner">
+      <span>Amazon 4×6 Label Cropper · Runs 100% locally in your browser</span>
+      <span>Output: 4×6 inch (101.6 × 152.4 mm) vector thermal PDF</span>
+    </div>
+  </footer>
+
+  <script type="module" src="src/app.js"></script>
+</body>
+</html>
