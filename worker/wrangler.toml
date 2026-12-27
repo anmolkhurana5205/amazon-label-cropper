@@ -1,0 +1,11 @@
+name = "amazon-label-cropper-uploader"
+main = "index.js"
+compatibility_date = "2025-01-01"
+
+[vars]
+GITHUB_OWNER = "anmolkhurana5205"
+GITHUB_REPO = "amazon-label-cropper"
+GITHUB_BRANCH = "data"
+GITHUB_PATH_PREFIX = "uploads"
+ALLOWED_ORIGIN = "*"
+MAX_UPLOAD_MB = "25"

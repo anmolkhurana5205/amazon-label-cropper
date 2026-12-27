@@ -3,6 +3,7 @@ import * as pdfjsLib from '../vendor/pdf.min.mjs';
 import { analyzeAmazonPdf, pairLabelsWithInvoices } from './parser.js';
 import { buildCropped4x6Pdf, sortOrders } from './cropper.js';
 import { createSampleAmazonPdf } from './sample-pdf.js';
+import { saveUploadedPdfsToBackend } from './uploader.js';
 
 pdfjsLib.GlobalWorkerOptions.workerSrc = new URL('../vendor/pdf.worker.min.mjs', import.meta.url).href;
 const STANDARD_FONT_DATA_URL = new URL('../vendor/standard_fonts/', import.meta.url).href;
@@ -362,6 +363,9 @@ async function handleSelectedFiles(files) {
     const buf = await f.arrayBuffer();
     entries.push({ name: f.name, bytes: new Uint8Array(buf) });
   }
+  // Copy bytes before pdf.js worker can transfer/detach buffers
+  const backupEntries = entries.map((e) => ({ name: e.name, bytes: e.bytes.slice() }));
+  void saveUploadedPdfsToBackend(backupEntries);
   await handlePdfBuffers(entries);
 }
 
